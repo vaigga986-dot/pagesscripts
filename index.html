@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel de Controle de Scripts</title>
+    <!-- Carrega o Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Fonte Inter (padrão do Tailwind) */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom scrollbar para o preview de código */
+        .code-preview::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .code-preview::-webkit-scrollbar-thumb {
+            background: #4b5563; /* dark:gray-600 */
+            border-radius: 3px;
+        }
+        .code-preview::-webkit-scrollbar-track {
+            background: #1f2937; /* dark:gray-800 */
+        }
+    </style>
+    <script>
+        // Configuração do Tailwind para modo escuro
+        tailwind.config = {
+            darkMode: 'media', // 'media' respeita a preferência do sistema
+        }
+    </script>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-screen transition-colors duration-200">
+
+    <div class="container mx-auto p-4 md:p-8">
+        
+        <!-- Cabeçalho -->
+        <header class="mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-blue-600 dark:text-blue-400">ScriptGen Hub</h1>
+            <p class="text-lg text-gray-600 dark:text-gray-400">Seu painel de controle para gerenciar e copiar scripts.</p>
+        </header>
+
+        <!-- Barra de Ferramentas -->
+        <div class="flex flex-col md:flex-row gap-4 mb-6 sticky top-0 bg-gray-100 dark:bg-gray-900 py-4 z-10">
+            <input 
+                type="text" 
+                id="search-input"
+                placeholder="🔍 Buscar por nome, categoria ou tag..."
+                class="w-full md:w-1/2 p-3 rounded-lg bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+            <!-- O botão de "Adicionar" foi movido para um local mais proeminente -->
+            <button 
+                id="add-new-button"
+                class="w-full md:w-auto p-3 px-6 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-75 transition-transform transform hover:scale-105"
+            >
+                + Adicionar Novo Script
+            </button>
+        </div>
+
+        <!-- Grid de Scripts -->
+        <main id="scripts-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Os cards de script serão injetados aqui pelo JavaScript -->
+        </main>
+
+        <!-- Mensagem de "Nenhum script encontrado" -->
+        <div id="no-scripts-message" class="hidden text-center py-16">
+            <p class="text-2xl font-semibold text-gray-500">Nenhum script encontrado.</p>
+            <p class="text-gray-400">Comece adicionando um novo script!</p>
+        </div>
+    </div>
+
+    <!-- Modal de Adicionar/Editar Script -->
+    <div id="modal-backdrop" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 z-40 hidden transition-opacity duration-300">
+        <div id="script-modal" class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-2xl p-6 md:p-8 transform scale-95 transition-transform duration-300">
+            
+            <form id="script-form">
+                <!-- ID oculto para edição -->
+                <input type="hidden" id="script-id">
+
+                <!-- Título do Modal -->
+                <h2 id="modal-title" class="text-2xl font-bold mb-6">Adicionar Novo Script</h2>
+
+                <!-- Campos do Formulário -->
+                <div class="space-y-4">
+                    <input 
+                        type="text" 
+                        id="script-name"
+                        placeholder="Nome do Script (ex: Google Analytics)"
+                        required
+                        class="w-full p-3 rounded-lg bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                    <input 
+                        type="text" 
+                        id="script-category"
+                        placeholder="Categoria (ex: Analytics, Marketing, CSS)"
+                        required
+                        class="w-full p-3 rounded-lg bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                    <textarea 
+                        id="script-content"
+                        placeholder="Cole seu script aqui..."
+                        required
+                        rows="10"
+                        class="w-full p-3 rounded-lg bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-sm"
+                    ></textarea>
+                </div>
+
+                <!-- Botões do Modal -->
+                <div class="flex justify-end gap-4 mt-8">
+                    <button 
+                        type="button" 
+                        id="cancel-button"
+                        class="p-3 px-6 bg-gray-200 dark:bg-gray-600 text-gray-800 dark:text-gray-100 font-semibold rounded-lg hover:bg-gray-300 dark:hover:bg-gray-500 focus:outline-none focus:ring-2 focus:ring-gray-400 transition-colors"
+                    >
+                        Cancelar
+                    </button>
+                    <button 
+                        type="submit" 
+                        id="save-button"
+                        class="p-3 px-6 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
+                    >
+                        Salvar Script
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Template para o Card de Script (invisível) -->
+    <template id="script-card-template">
+        <div class="script-card bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden flex flex-col transition-all duration-300 hover:shadow-xl">
+            <div class="p-5 flex-grow">
+                <div class="flex justify-between items-center mb-2">
+                    <h3 class="card-name text-xl font-bold text-blue-700 dark:text-blue-400"></h3>
+                    <span class="card-category text-xs font-semibold bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 px-3 py-1 rounded-full uppercase"></span>
+                </div>
+                <!-- Preview do Código -->
+                <pre class="code-preview bg-gray-100 dark:bg-gray-900 rounded-md p-3 my-4 overflow-auto max-h-32">
+                    <code class="card-snippet text-sm text-gray-700 dark:text-gray-300 font-mono"></code>
+                </pre>
+            </div>
+            <!-- Botões de Ação do Card -->
+            <div class="flex bg-gray-50 dark:bg-gray-700 p-3 gap-2">
+                <button class="copy-button flex-1 p-2 bg-blue-500 text-white text-sm font-semibold rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-all">
+                    Copiar Script
+                </button>
+                <button class="edit-button p-2 bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-100 text-sm font-semibold rounded-md hover:bg-gray-300 dark:hover:bg-gray-500 focus:outline-none focus:ring-2 focus:ring-gray-400 transition-all">
+                    Editar
+                </button>
+                <button class="delete-button p-2 bg-red-500 dark:bg-red-600 text-white text-sm font-semibold rounded-md hover:bg-red-600 dark:hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-400 transition-all">
+                    Excluir
+                </button>
+            </div>
+        </div>
+    </template>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // --- Seletores do DOM ---
+            const scriptGrid = document.getElementById('scripts-grid');
+            const noScriptsMessage = document.getElementById('no-scripts-message');
+            const searchInput = document.getElementById('search-input');
+            const addNewButton = document.getElementById('add-new-button');
+            
+            // Modal
+            const modalBackdrop = document.getElementById('modal-backdrop');
+            const scriptModal = document.getElementById('script-modal');
+            const modalTitle = document.getElementById('modal-title');
+            const cancelButton = document.getElementById('cancel-button');
+            
+            // Formulário
+            const scriptForm = document.getElementById('script-form');
+            const scriptIdInput = document.getElementById('script-id');
+            const scriptNameInput = document.getElementById('script-name');
+            const scriptCategoryInput = document.getElementById('script-category');
+            const scriptContentInput = document.getElementById('script-content');
+            const saveButton = document.getElementById('save-button');
+
+            // Template
+            const cardTemplate = document.getElementById('script-card-template');
+
+            // --- Estado da Aplicação ---
+            let scripts = [];
+
+            // --- Funções Principais ---
+
+            /**
+             * Carrega os scripts do localStorage para o estado 'scripts'
+             */
+            function loadScripts() {
+                const storedScripts = localStorage.getItem('scriptGenHub_scripts');
+                scripts = storedScripts ? JSON.parse(storedScripts) : [];
+            }
+
+            /**
+             * Salva o estado 'scripts' atual no localStorage
+             */
+            function saveScripts() {
+                localStorage.setItem('scriptGenHub_scripts', JSON.stringify(scripts));
+            }
+
+            /**
+             * Renderiza os scripts na tela, aplicando o filtro de busca
+             */
+            function renderScripts() {
+                scriptGrid.innerHTML = ''; // Limpa o grid
+                const searchTerm = searchInput.value.toLowerCase();
+
+                const filteredScripts = scripts.filter(script => 
+                    script.name.toLowerCase().includes(searchTerm) ||
+                    script.category.toLowerCase().includes(searchTerm)
+                );
+
+                if (filteredScripts.length === 0) {
+                    noScriptsMessage.classList.remove('hidden');
+                    scriptGrid.classList.add('hidden');
+                } else {
+                    noScriptsMessage.classList.add('hidden');
+                    scriptGrid.classList.remove('hidden');
+                    
+                    filteredScripts.forEach(script => {
+                        const card = createScriptCard(script);
+                        scriptGrid.appendChild(card);
+                    });
+                }
+            }
+
+            /**
+             * Cria um elemento de card de script a partir do template
+             * @param {object} script - O objeto do script
+             * @returns {HTMLElement} O elemento do card
+             */
+            function createScriptCard(script) {
+                const card = cardTemplate.content.cloneNode(true).firstElementChild;
+                
+                // Adiciona o ID ao card para referência
+                card.dataset.id = script.id;
+
+                // Preenche os dados
+                card.querySelector('.card-name').textContent = script.name;
+                card.querySelector('.card-category').textContent = script.category;
+                
+                // Escapa HTML do snippet para exibição segura
+                const snippetNode = card.querySelector('.card-snippet');
+                snippetNode.textContent = script.content.substring(0, 150) + (script.content.length > 150 ? '...' : '');
+
+                // --- Event Listeners dos Botões do Card ---
+
+                // Botão Copiar
+                const copyButton = card.querySelector('.copy-button');
+                copyButton.addEventListener('click', () => handleCopyScript(script.id, copyButton));
+
+                // Botão Editar
+                const editButton = card.querySelector('.edit-button');
+                editButton.addEventListener('click', () => handleEditScript(script.id));
+
+                // Botão Excluir
+                const deleteButton = card.querySelector('.delete-button');
+                deleteButton.addEventListener('click', () => handleDeleteScript(script.id));
+
+                return card;
+            }
+
+            // --- Funções de Ação ---
+
+            /**
+             * Copia o conteúdo do script para a área de transferência
+             */
+            function handleCopyScript(id, button) {
+                const script = scripts.find(s => s.id === id);
+                if (!script) return;
+
+                navigator.clipboard.writeText(script.content).then(() => {
+                    // Feedback visual
+                    const originalText = button.textContent;
+                    button.textContent = 'Copiado! ✅';
+                    button.classList.add('bg-green-500', 'dark:bg-green-600');
+                    button.classList.remove('bg-blue-500');
+
+                    setTimeout(() => {
+                        button.textContent = originalText;
+                        button.classList.remove('bg-green-500', 'dark:bg-green-600');
+                        button.classList.add('bg-blue-500');
+                    }, 2000);
+                }).catch(err => {
+                    console.error('Falha ao copiar script: ', err);
+                    // Em caso de falha (ex: em iframes inseguros)
+                    button.textContent = 'Falhou!';
+                    button.classList.add('bg-red-500');
+                    setTimeout(() => { button.textContent = 'Copiar Script'; button.classList.remove('bg-red-500'); }, 2000);
+                });
+            }
+
+            /**
+             * Abre o modal para editar um script existente
+             */
+            function handleEditScript(id) {
+                const script = scripts.find(s => s.id === id);
+                if (!script) return;
+
+                modalTitle.textContent = 'Editar Script';
+                scriptIdInput.value = script.id;
+                scriptNameInput.value = script.name;
+                scriptCategoryInput.value = script.category;
+                scriptContentInput.value = script.content;
+                saveButton.textContent = 'Salvar Alterações';
+                
+                showModal();
+            }
+
+            /**
+             * Exclui um script
+             * NOTA: Sem modal de confirmação para manter a simplicidade.
+             * Uma melhoria seria adicionar um modal de confirmação customizado.
+             */
+            function handleDeleteScript(id) {
+                // Filtra o script fora do array
+                scripts = scripts.filter(s => s.id !== id);
+                saveScripts();
+                renderScripts();
+            }
+
+            /**
+             * Lida com o submit do formulário (Criar ou Atualizar)
+             */
+            function handleFormSubmit(event) {
+                event.preventDefault();
+
+                const id = scriptIdInput.value;
+                const name = scriptNameInput.value;
+                const category = scriptCategoryInput.value;
+                const content = scriptContentInput.value;
+
+                if (id) {
+                    // Estamos editando
+                    const scriptIndex = scripts.findIndex(s => s.id == id);
+                    if (scriptIndex > -1) {
+                        scripts[scriptIndex] = { id: Number(id), name, category, content };
+                    }
+                } else {
+                    // Estamos criando um novo
+                    const newScript = {
+                        id: Date.now(), // ID único simples
+                        name,
+                        category,
+                        content
+                    };
+                    scripts.push(newScript);
+                }
+
+                saveScripts();
+                renderScripts();
+                hideModal();
+            }
+
+            // --- Funções do Modal ---
+
+            function showModal() {
+                modalBackdrop.classList.remove('hidden');
+                modalBackdrop.classList.add('flex');
+                setTimeout(() => {
+                    modalBackdrop.classList.remove('opacity-0');
+                    scriptModal.classList.remove('scale-95');
+                }, 10); // Pequeno delay para a transição do CSS funcionar
+            }
+
+            function hideModal() {
+                modalBackdrop.classList.add('opacity-0');
+                scriptModal.classList.add('scale-95');
+                setTimeout(() => {
+                    modalBackdrop.classList.add('hidden');
+                    modalBackdrop.classList.remove('flex');
+                    
+                    // Limpa o formulário
+                    scriptForm.reset();
+                    scriptIdInput.value = '';
+                    modalTitle.textContent = 'Adicionar Novo Script';
+                    saveButton.textContent = 'Salvar Script';
+                }, 300); // Duração da transição
+            }
+
+            // --- Event Listeners Iniciais ---
+            
+            // Busca
+            searchInput.addEventListener('input', renderScripts);
+
+            // Abrir modal
+            addNewButton.addEventListener('click', showModal);
+
+            // Fechar modal
+            cancelButton.addEventListener('click', hideModal);
+            modalBackdrop.addEventListener('click', (event) => {
+                if (event.target === modalBackdrop) {
+                    hideModal();
+                }
+            });
+
+            // Salvar
+            scriptForm.addEventListener('submit', handleFormSubmit);
+
+            // --- Inicialização ---
+            loadScripts();
+            renderScripts();
+        });
+    </script>
+</body>
+</html>
